@@ -27,7 +27,8 @@ struct BoxItem {
     QString name;
     ExtractionBox geometry;
     QColor color;
-    bool visible = true;
+    bool visible = true; // false hides everything: outline, gizmo and preview
+    bool outline = true; // false hides only the outline and gizmo; the preview stays
     DisplayMode mode = DisplayMode::Slices;
     std::array<double, 3> slices{0.5, 0.5, 0.5}; // each slice plane's position along its local axis, 0..1
 };

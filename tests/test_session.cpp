@@ -38,6 +38,7 @@ Session sample(const QDir& dir)
                                        Quaternion::fromAxisAngle({1.0, 1.0, 0.0}, 20.0));
     a.color = QColor(10, 200, 30);
     a.visible = false;
+    a.outline = false;
     a.mode = DisplayMode::Volume;
     a.slices = {0.1, 0.5, 0.9};
     BoxItem b;
@@ -86,7 +87,7 @@ void testRoundTrip(const QDir& dir)
     assert(r->boxes.size() == 2 && r->selectedBox == 1);
     for (size_t i = 0; i < 2; ++i) {
         const BoxItem &x = s.boxes[i], &y = r->boxes[i];
-        assert(x.name == y.name && x.color == y.color && x.visible == y.visible && x.mode == y.mode && x.slices == y.slices);
+        assert(x.name == y.name && x.color == y.color && x.visible == y.visible && x.outline == y.outline && x.mode == y.mode && x.slices == y.slices);
         assert(sameGeometry(x.geometry, y.geometry)); // bit for bit, rotation included
         assert(x.geometry.voxels == y.geometry.voxels && near(x.geometry.voxelSize, y.geometry.voxelSize));
     }
@@ -132,7 +133,7 @@ void testDefaultsAndErrors(const QDir& dir)
     assert((b.geometry.voxels == std::array<int64_t, 3>{1, 1, 3})); // at least 1, rounded
     assert(near(b.geometry.orientation.w, 1.0));                       // normalised
     assert((b.slices == std::array<double, 3>{0.0, 1.0, 0.5}));       // clamped
-    assert(b.mode == DisplayMode::Slices && b.visible && r->exportVelocity);
+    assert(b.mode == DisplayMode::Slices && b.visible && b.outline && r->exportVelocity);
 
     QString error;
     write(dir.filePath("bad.evti"), "{ not json");

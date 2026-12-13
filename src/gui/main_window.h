@@ -2,6 +2,7 @@
 
 #include "app/project.h"
 #include "app/session.h"
+#include "gui/preferences.h"
 #include "gui/transform_gizmo.h"
 
 #include <QFutureWatcher>
@@ -64,15 +65,21 @@ public slots:
     bool save();
     void importBoxesDialog();
     void preferencesDialog();
+    void applyPreferences(const Preferences& p); // viewport background and highlight colours
+    const Preferences& preferences() const { return m_preferences; }
 
 protected:
     void closeEvent(QCloseEvent* event) override;
+    void changeEvent(QEvent* event) override;
 
 private:
     void buildActions();
     void buildLayout();
     void connectProject();
     void updateActions();
+    // Gizmo on the selected box, but only while that box is drawn (visible, outlines on).
+    void updateGizmo();
+    void updateIcons(); // re-tint the toolbar icons for the palette
     void updateRunAndVariableCombos();
     void refreshPreview(int id);
     void setModified(bool modified);
@@ -113,6 +120,7 @@ private:
     QAction* m_export = nullptr;
     QAction* m_perspective = nullptr;
     QAction* m_outlines = nullptr;
+    Preferences m_preferences;
     QAction* m_saveSession = nullptr;
     QMenu* m_recent = nullptr;
 

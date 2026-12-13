@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <!-- Box Outlines: a wireframe cube in the box-outline orange, each edge over a black outline -->
+  <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M 4,11 L 20,11 L 20,28 L 4,28 Z M 4,11 L 12,4 L 28,4 L 20,11 M 28,4 L 28,21 L 20,28" stroke="#000000" stroke-width="4"/>
+    <path d="M 4,11 L 20,11 L 20,28 L 4,28 Z M 4,11 L 12,4 L 28,4 L 20,11 M 28,4 L 28,21 L 20,28" stroke="#ff9a1f" stroke-width="2.2"/>
+  </g>
+  <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2,2">
+    <path d="M 12,4 L 12,21 L 4,28"/><path d="M 12,21 L 28,21"/>
+  </g>
+</svg>

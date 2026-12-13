@@ -29,6 +29,7 @@
 #include <vtkRenderer.h>
 #include <vtkScalarBarActor.h>
 #include <vtkTextProperty.h>
+#include <vtkTexture.h>
 #include <vtkUnsignedCharArray.h>
 #include <vtkVolume.h>
 #include <vtkVolumeProperty.h>
@@ -40,8 +41,43 @@
 
 namespace {
 
-const QColor kSelectedColor(230, 50, 50);
-const QColor kHoveredColor(255, 215, 0);
+// Background image for a gradient style (from L3Dv2's ViewportManager). VTK only draws
+// horizontal/vertical/radial gradients, so every style is a texture stretched over the viewport.
+vtkSmartPointer<vtkTexture> gradientTexture(GradientStyle style, const QColor& first, const QColor& second)
+{
+    constexpr int n = 64;
+    vtkNew<vtkImageData> image;
+    image->SetDimensions(n, n, 1);
+    image->AllocateScalars(VTK_UNSIGNED_CHAR, 3);
+    auto* pixel = static_cast<unsigned char*>(image->GetScalarPointer());
+    for (int j = 0; j < n; ++j) { // row 0 is the bottom of the viewport
+        for (int i = 0; i < n; ++i) {
+            const double u = (i + 0.5) / n;       // 0 left .. 1 right
+            const double w = 1.0 - (j + 0.5) / n; // 0 top .. 1 bottom
+            auto fromCorner = [&](double cu, double cw) { return std::hypot(u - cu, w - cw) / std::sqrt(2.0); };
+            double t = w;
+            switch (style) {
+            case GradientStyle::Vertical: t = w; break;
+            case GradientStyle::Horizontal: t = u; break;
+            case GradientStyle::DiagonalDown: t = (u + w) / 2; break;
+            case GradientStyle::DiagonalUp: t = (u + 1 - w) / 2; break;
+            case GradientStyle::TopLeft: t = fromCorner(0, 0); break;
+            case GradientStyle::TopRight: t = fromCorner(1, 0); break;
+            case GradientStyle::BottomLeft: t = fromCorner(0, 1); break;
+            case GradientStyle::BottomRight: t = fromCorner(1, 1); break;
+            }
+            *pixel++ = static_cast<unsigned char>(std::lround(first.red() + t * (second.red() - first.red())));
+            *pixel++ = static_cast<unsigned char>(std::lround(first.green() + t * (second.green() - first.green())));
+            *pixel++ = static_cast<unsigned char>(std::lround(first.blue() + t * (second.blue() - first.blue())));
+        }
+    }
+    auto texture = vtkSmartPointer<vtkTexture>::New();
+    texture->SetInputData(image);
+    texture->InterpolateOn();
+    texture->RepeatOff();
+    texture->EdgeClampOn();
+    return texture;
+}
 
 using Vec3 = ExtractionBox::Vec3;
 
@@ -201,7 +237,8 @@ Viewport::Viewport(QWidget* parentWidget)
     });
     m_renderer->AddObserver(vtkCommand::StartEvent, rescale);
 
-    setBackground(QColor(150, 150, 150), QColor(225, 225, 225), true);
+    const Preferences defaults;
+    setBackground(defaults.gradient, defaults.background1, defaults.background2);
     m_renderer->GetActiveCamera()->ParallelProjectionOn();
     resetCamera();
 }
@@ -281,7 +318,7 @@ void Viewport::setBoxes(const std::vector<BoxItem>& boxes, int selected)
         actor->SetMapper(mapper);
         actor->GetProperty()->SetLineWidth(2.0f);
         actor->GetProperty()->LightingOff();
-        actor->SetVisibility(b.visible && m_showOutlines);
+        actor->SetVisibility(b.visible && b.outline && m_showOutlines);
         actor->PickableOff();
         m_renderer->AddActor(actor);
         m_outlines[b.id] = actor;
@@ -299,25 +336,33 @@ void Viewport::setBoxes(const std::vector<BoxItem>& boxes, int selected)
     render();
 }
 
+bool Viewport::outlineShown(int id) const
+{
+    const auto it = m_outlines.find(id);
+    return it != m_outlines.end() && it->second->GetVisibility();
+}
+
 void Viewport::setOutlinesVisible(bool on)
 {
     m_showOutlines = on;
     for (const BoxItem& b : m_boxes) {
         const auto it = m_outlines.find(b.id);
         if (it != m_outlines.end())
-            it->second->SetVisibility(b.visible && on);
+            it->second->SetVisibility(b.visible && b.outline && on);
     }
     render();
 }
 
-void Viewport::setBackground(const QColor& top, const QColor& bottom, bool gradient)
+void Viewport::setBackground(GradientStyle style, const QColor& first, const QColor& second)
 {
-    m_renderer->SetGradientBackground(gradient);
-    m_renderer->SetBackground(bottom.redF(), bottom.greenF(), bottom.blueF());
-    m_renderer->SetBackground2(top.redF(), top.greenF(), top.blueF());
+    // The plain colour shows only if the texture can't be drawn.
+    m_renderer->SetBackground((first.redF() + second.redF()) / 2, (first.greenF() + second.greenF()) / 2,
+                              (first.blueF() + second.blueF()) / 2);
+    m_renderer->SetBackgroundTexture(gradientTexture(style, first, second));
+    m_renderer->TexturedBackgroundOn();
     // Text that reads on it: dark on light backgrounds, light on dark ones.
     const auto luminance = [](const QColor& c) { return 0.2126 * c.redF() + 0.7152 * c.greenF() + 0.0722 * c.blueF(); };
-    const double l = gradient ? (luminance(top) + luminance(bottom)) / 2 : luminance(bottom);
+    const double l = (luminance(first) + luminance(second)) / 2;
     const double text = l < 0.5 ? 0.92 : 0.1;
     m_scalarBar->GetTitleTextProperty()->SetColor(text, text, text);
     m_scalarBar->GetLabelTextProperty()->SetColor(text, text, text);
@@ -327,10 +372,18 @@ void Viewport::setBackground(const QColor& top, const QColor& bottom, bool gradi
     render();
 }
 
+void Viewport::setHighlightColors(const QColor& hovered, const QColor& selected)
+{
+    m_hoveredColor = hovered;
+    m_selectedColor = selected;
+    updateOutlineColors();
+    render();
+}
+
 void Viewport::updateOutlineColors()
 {
     for (auto& [id, actor] : m_outlines) {
-        const QColor c = id == m_selected ? kSelectedColor : id == m_hovered ? kHoveredColor : m_boxColors[id];
+        const QColor c = id == m_selected ? m_selectedColor : id == m_hovered ? m_hoveredColor : m_boxColors[id];
         actor->GetProperty()->SetColor(c.redF(), c.greenF(), c.blueF());
         actor->GetProperty()->SetLineWidth(id == m_selected || id == m_hovered ? 3.0f : 2.0f);
     }

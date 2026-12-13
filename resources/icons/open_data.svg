@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <!-- Open Datafile: a folder with a cool-to-warm data sheet over a black outline -->
+  <path d="M 2.5,8 V 26.5 H 25.5 V 10.5 H 13.5 L 11,8 Z" fill="#f2c14e" stroke="#000000" stroke-width="1.1" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="cw" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3b4cc0"/><stop offset="0.5" stop-color="#dddddd"/><stop offset="1" stop-color="#b40426"/>
+    </linearGradient>
+  </defs>
+  <rect x="11" y="13.5" width="18.5" height="16" rx="1" fill="url(#cw)" stroke="#000000" stroke-width="1.1"/>
+  <path d="M 11,18.8 H 29.5 M 11,24.1 H 29.5" stroke="#000000" stroke-width="0.6"/>
+</svg>

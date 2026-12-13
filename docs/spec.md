@@ -45,8 +45,10 @@ C++ port (`src/vti/`) of the `docs/vti_writer.f90` format, extended:
   each `offset` is its block's position after `_`.
 
 ## Main window
-- **Toolbar:** Open Grid, Open Datafile, run combo, New Box, Compute, Compute Selected, coloured
-  variable combo, Export, Undo/Redo.
+- **Toolbar** (as L3Dv2's main toolbar: fixed, icons only at 24 px, tooltips "What it does (key)"):
+  Open Grid, Open Datafile, run combo, coloured variable combo, New Box, Compute, Compute Selected,
+  Cancel, Export, Fit All, Align, Box Outlines. Icons are SVGs in L3Dv2's style (saturated fills
+  over black outlines; `currentColor` parts follow the light/dark palette and re-tint on a switch).
 - **Viewport** (VTK, ICBM-style mouse bindings): boundary surfaces (per-zone show/hide and opacity),
   box outlines, previews, the gizmo.
 - **Docks:** zone list; box editor; variable checklist; transfer-function editor (histogram,
@@ -56,14 +58,19 @@ C++ port (`src/vti/`) of the `docs/vti_writer.f90` format, extended:
 ### Shortcuts and view options (Ctrl is Cmd on macOS)
 - Fit All: Ctrl+F. Align to Closest Axis: Ctrl+A (view direction and view-up snap to the
   nearest world axes; focal point and distance kept). Reset View: Ctrl+0. Perspective: P.
-  Box Outlines: O (toggles every box's outline; the gizmo and previews stay).
+  Box Outlines: O (toggles every box's outline and the gizmo with them; previews stay). Per box,
+  the box editor's Outline checkbox does the same for that box alone (saved in sessions as
+  `"outline"`, default true), and Visible hides the whole box, preview included; either hides
+  the gizmo when the box is selected.
 - Sessions: Open Ctrl+O, Save Ctrl+S, Save As Shift+Ctrl+S; Open Grid Shift+Ctrl+G, Open
   Datafile Shift+Ctrl+O; New Box Ctrl+B; Compute Ctrl+R (Selected: Shift+Ctrl+R); Export Ctrl+E.
-- Preferences (Cmd+, on macOS, in the application menu; Ctrl+, in Edit on Linux): viewport
-  background from presets (light/dark/blue-grey/sky gradients; slate, dark grey, white, black),
-  or Custom with a colour picker, solid or a top-to-bottom gradient. Live preview; Cancel reverts.
-  Overlay text (legend, axes labels) turns light on dark backgrounds. Stored per user (QSettings),
-  not in sessions; so is the outline toggle.
+- Preferences (Cmd+, on macOS, in the application menu; Ctrl+, in Edit on Linux), laid out as
+  L3Dv2's: a Colours tab with Theme (Custom, Gray (default), Dark, Sky, Paper: L3Dv2's colours),
+  Background gradient (L3Dv2's eight: top to bottom, left to right, two diagonals, four from a
+  corner; drawn as a texture), the two background colours, Under the cursor (cyan) and Selected
+  (yellow) box-outline colours. OK, Cancel, Apply, Reset (to the defaults). Overlay text (legend,
+  axes labels) turns light on dark backgrounds. Stored per user in QSettings under L3Dv2's keys
+  (`preferences/colors/...`), not in sessions; so is the outline toggle.
 
 ## Non-goals for v1
 Extrapolation outside the domain, symmetry mirroring, derived quantities, series export,
@@ -93,7 +100,7 @@ Python scripting, volume-weighted binning, exact volume centroids: see `TODO.md`
   `build/example_sphere.vti`), `gui_selftest` (needs a desktop session; screenshots in
   `build/gui_selftest`). The example tests are skipped without `example/`.
 - `src/app/session.{h,cpp}`: `.evti` JSON read/write (ADR 0011); `src/gui/preferences.{h,cpp}`:
-  Preferences (viewport background) in QSettings.
+  Preferences (background theme and gradient, hover/selection colours) in QSettings.
 - Not yet: the scripted test driver (mouse replay), undoable selection.
 
 ## Build and layout  (ADR 0013)

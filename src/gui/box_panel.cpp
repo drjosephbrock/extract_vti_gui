@@ -100,12 +100,16 @@ BoxPanel::BoxPanel(Project* project, QWidget* parent)
     for (int a = 0; a < 3; ++a)
         form->addRow(tr("Slice %1").arg(QChar('x' + a)), m_slice[a]);
     m_visible = new QCheckBox(tr("Visible"));
+    m_visible->setToolTip(tr("Show this box: its outline, gizmo and preview"));
+    m_outline = new QCheckBox(tr("Outline"));
+    m_outline->setToolTip(tr("Show this box's outline and gizmo; its preview stays either way"));
     m_color = new QToolButton;
     m_color->setToolTip(tr("Outline colour..."));
     auto* look = new QWidget;
     auto* ll = new QHBoxLayout(look);
     ll->setContentsMargins(0, 0, 0, 0);
     ll->addWidget(m_visible);
+    ll->addWidget(m_outline);
     ll->addStretch();
     ll->addWidget(m_color);
     form->addRow(QString(), look);
@@ -195,6 +199,9 @@ BoxPanel::BoxPanel(Project* project, QWidget* parent)
     });
     connect(m_visible, &QCheckBox::toggled, this, [this](bool on) {
         commit(on ? tr("Show box") : tr("Hide box"), [&](BoxItem& b) { b.visible = on; });
+    });
+    connect(m_outline, &QCheckBox::toggled, this, [this](bool on) {
+        commit(on ? tr("Show outline") : tr("Hide outline"), [&](BoxItem& b) { b.outline = on; });
     });
     connect(m_color, &QToolButton::clicked, this, [this] {
         const BoxItem* b = m_project->box(m_project->selectedBox());
@@ -311,6 +318,8 @@ void BoxPanel::refreshForm()
     m_info->setText(infoText(*b));
     m_mode->setCurrentIndex(b->mode == DisplayMode::Volume ? 1 : 0);
     m_visible->setChecked(b->visible);
+    m_outline->setChecked(b->outline);
+    m_outline->setEnabled(b->visible); // a hidden box has no outline to show
     m_color->setIcon(colorSwatch(b->color));
     m_refreshing = false;
 }

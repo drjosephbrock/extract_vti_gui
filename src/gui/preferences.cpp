@@ -2,18 +2,15 @@
 
 #include "gui/action_icons.h"
 
-#include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
-#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QLinearGradient>
-#include <QPainter>
 #include <QPushButton>
 #include <QSettings>
+#include <QTabWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -21,174 +18,171 @@ namespace {
 
 const QString kCustom = QStringLiteral("Custom");
 
+// L3Dv2's keys (src/core/preferences.cpp), so the two programs read alike.
+constexpr auto kTheme = "preferences/colors/theme";
+constexpr auto kGradient = "preferences/colors/gradient";
+constexpr auto kBackground1 = "preferences/colors/background1";
+constexpr auto kBackground2 = "preferences/colors/background2";
+constexpr auto kHovered = "preferences/colors/hovered";
+constexpr auto kSelected = "preferences/colors/selected";
+
+QColor readColor(const QSettings& s, const char* key, const QColor& fallback)
+{
+    const QColor c(s.value(key).toString());
+    return c.isValid() ? c : fallback;
+}
+
 } // namespace
 
 namespace preferences {
 
-std::vector<Background> backgroundPresets()
+const std::vector<Theme>& themes()
 {
-    return {
-        {QStringLiteral("Light Grey Gradient"), true, QColor(150, 150, 150), QColor(225, 225, 225)},
-        {QStringLiteral("Dark Grey Gradient"), true, QColor(20, 20, 24), QColor(85, 87, 95)},
-        {QStringLiteral("Blue-Grey Gradient"), true, QColor(32, 36, 60), QColor(118, 128, 160)},
-        {QStringLiteral("Sky Gradient"), true, QColor(120, 160, 210), QColor(235, 240, 248)},
-        {QStringLiteral("Slate"), false, QColor(82, 87, 110), QColor(82, 87, 110)},
-        {QStringLiteral("Dark Grey"), false, QColor(50, 50, 55), QColor(50, 50, 55)},
-        {QStringLiteral("White"), false, QColor(255, 255, 255), QColor(255, 255, 255)},
-        {QStringLiteral("Black"), false, QColor(0, 0, 0), QColor(0, 0, 0)},
+    static const std::vector<Theme> list = {
+        {QStringLiteral("Gray"), GradientStyle::Vertical, {150, 150, 150}, {225, 225, 225}},
+        {QStringLiteral("Dark"), GradientStyle::Vertical, {25, 25, 30}, {85, 85, 95}},
+        {QStringLiteral("Sky"), GradientStyle::Vertical, {70, 110, 170}, {220, 230, 245}},
+        {QStringLiteral("Paper"), GradientStyle::Vertical, {255, 255, 255}, {255, 255, 255}},
     };
+    return list;
 }
 
-Background loadBackground()
+QStringList gradientNames()
 {
-    const Background fallback = backgroundPresets().front();
-    QSettings s;
-    s.beginGroup(QStringLiteral("background"));
-    Background b;
-    b.preset = s.value("preset", fallback.preset).toString();
-    b.gradient = s.value("gradient", fallback.gradient).toBool();
-    b.top = QColor(s.value("top", fallback.top.name()).toString());
-    b.bottom = QColor(s.value("bottom", fallback.bottom.name()).toString());
-    if (!b.top.isValid() || !b.bottom.isValid())
-        return fallback;
-    return b;
-}
-
-void saveBackground(const Background& b)
-{
-    QSettings s;
-    s.beginGroup(QStringLiteral("background"));
-    s.setValue("preset", b.preset);
-    s.setValue("gradient", b.gradient);
-    s.setValue("top", b.top.name());
-    s.setValue("bottom", b.bottom.name());
+    return {QObject::tr("Top to bottom"),         QObject::tr("Left to right"),
+            QObject::tr("Top-left to bottom-right"), QObject::tr("Bottom-left to top-right"),
+            QObject::tr("From top-left corner"),  QObject::tr("From top-right corner"),
+            QObject::tr("From bottom-left corner"), QObject::tr("From bottom-right corner")};
 }
 
 } // namespace preferences
 
-PreferencesDialog::PreferencesDialog(QWidget* parent)
+Preferences Preferences::load()
+{
+    Preferences p;
+    const QSettings s;
+    p.theme = s.value(kTheme, p.theme).toString();
+    bool ok = false;
+    const int g = s.value(kGradient, static_cast<int>(p.gradient)).toInt(&ok);
+    if (ok && g >= 0 && g <= static_cast<int>(GradientStyle::BottomRight))
+        p.gradient = static_cast<GradientStyle>(g);
+    p.background1 = readColor(s, kBackground1, p.background1);
+    p.background2 = readColor(s, kBackground2, p.background2);
+    p.hovered = readColor(s, kHovered, p.hovered);
+    p.selected = readColor(s, kSelected, p.selected);
+    return p;
+}
+
+void Preferences::save() const
+{
+    QSettings s;
+    s.setValue(kTheme, theme);
+    s.setValue(kGradient, static_cast<int>(gradient));
+    s.setValue(kBackground1, background1.name());
+    s.setValue(kBackground2, background2.name());
+    s.setValue(kHovered, hovered.name());
+    s.setValue(kSelected, selected.name());
+}
+
+PreferencesDialog::PreferencesDialog(const Preferences& current, QWidget* parent)
     : QDialog(parent)
-    , m_background(preferences::loadBackground())
-    , m_original(m_background)
+    , m_work(current)
 {
     setWindowTitle(tr("Preferences"));
-    m_preset = new QComboBox;
-    m_preset->setObjectName(QStringLiteral("backgroundPreset"));
-    for (const Background& p : preferences::backgroundPresets())
-        m_preset->addItem(p.preset);
-    m_preset->addItem(kCustom);
-    m_gradient = new QCheckBox(tr("Gradient"));
-    m_top = new QToolButton;
-    m_bottom = new QToolButton;
-    m_topLabel = new QLabel(tr("Top"));
-    m_bottomLabel = new QLabel(tr("Bottom"));
-    m_preview = new QLabel;
-    m_preview->setFixedSize(220, 90);
-    m_preview->setFrameShape(QFrame::StyledPanel);
+    auto* tabs = new QTabWidget(this);
 
-    auto* colors = new QHBoxLayout;
-    colors->addWidget(m_topLabel);
-    colors->addWidget(m_top);
-    colors->addSpacing(12);
-    colors->addWidget(m_bottomLabel);
-    colors->addWidget(m_bottom);
-    colors->addStretch();
-    auto* reset = new QPushButton(tr("Default"));
-    auto* group = new QGroupBox(tr("Viewport Background"));
-    auto* form = new QFormLayout(group);
-    form->addRow(tr("Preset"), m_preset);
-    form->addRow(QString(), m_gradient);
-    form->addRow(tr("Colours"), colors);
-    form->addRow(tr("Preview"), m_preview);
-    form->addRow(QString(), reset);
+    // ---- Colours ----
+    auto* colors = new QWidget;
+    auto* form = new QFormLayout(colors);
+    m_theme = new QComboBox;
+    m_theme->setObjectName(QStringLiteral("theme"));
+    m_theme->addItem(kCustom);
+    for (const preferences::Theme& t : preferences::themes())
+        m_theme->addItem(t.name);
+    connect(m_theme, &QComboBox::activated, this, [this](int index) { chooseTheme(m_theme->itemText(index)); });
+    m_refreshers.push_back([this] { m_theme->setCurrentText(m_work.theme); });
+    form->addRow(tr("Theme:"), m_theme);
 
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    auto* gradient = new QComboBox;
+    gradient->setObjectName(QStringLiteral("gradient"));
+    gradient->addItems(preferences::gradientNames());
+    connect(gradient, &QComboBox::activated, this, [this](int index) {
+        m_work.gradient = static_cast<GradientStyle>(index);
+        m_work.theme = kCustom;
+        refresh();
+    });
+    m_refreshers.push_back([this, gradient] { gradient->setCurrentIndex(static_cast<int>(m_work.gradient)); });
+    form->addRow(tr("Background gradient:"), gradient);
+
+    auto* pair = new QWidget;
+    auto* pairLayout = new QHBoxLayout(pair);
+    pairLayout->setContentsMargins(0, 0, 0, 0);
+    pairLayout->addWidget(colorButton(&Preferences::background1));
+    pairLayout->addWidget(colorButton(&Preferences::background2));
+    pairLayout->addStretch();
+    form->addRow(tr("Background colours:"), pair);
+    form->addRow(tr("Under the cursor:"), colorButton(&Preferences::hovered));
+    form->addRow(tr("Selected:"), colorButton(&Preferences::selected));
+    auto* note = new QLabel(tr("For a plain background, give both background colours the same value (as Paper does)."));
+    note->setWordWrap(true);
+    form->addRow(note);
+    tabs->addTab(colors, tr("Colours"));
+
+    auto* buttons = new QDialogButtonBox(
+        QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::Apply | QDialogButtonBox::Reset, this);
+    connect(buttons->button(QDialogButtonBox::Apply), &QPushButton::clicked, this, &PreferencesDialog::apply);
+    connect(buttons->button(QDialogButtonBox::Reset), &QPushButton::clicked, this, [this] {
+        m_work = Preferences{};
+        refresh();
+    });
+    connect(buttons, &QDialogButtonBox::accepted, this, [this] {
+        apply();
+        accept();
+    });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    auto* layout = new QVBoxLayout(this);
-    layout->addWidget(group);
-    layout->addStretch();
-    layout->addWidget(buttons);
 
-    connect(m_preset, &QComboBox::currentTextChanged, this, [this](const QString& name) {
-        if (m_refreshing)
-            return;
-        for (const Background& p : preferences::backgroundPresets())
-            if (p.preset == name)
-                return setBackground(p);
-        Background b = m_background; // Custom: keep the colours, start editing them
-        b.preset = kCustom;
-        setBackground(b);
-    });
-    connect(m_gradient, &QCheckBox::toggled, this, [this](bool on) {
-        if (m_refreshing)
-            return;
-        Background b = m_background;
-        b.gradient = on;
-        b.preset = kCustom;
-        setBackground(b);
-    });
-    const auto pick = [this](bool top) {
-        Background b = m_background;
-        QColor& c = top ? b.top : b.bottom;
-        const QColor chosen = QColorDialog::getColor(c, this, top ? tr("Top colour") : tr("Background colour"));
-        if (!chosen.isValid())
-            return;
-        c = chosen;
-        b.preset = kCustom;
-        setBackground(b);
-    };
-    connect(m_top, &QToolButton::clicked, this, [pick] { pick(true); });
-    connect(m_bottom, &QToolButton::clicked, this, [pick] { pick(false); });
-    connect(reset, &QPushButton::clicked, this, [this] { setBackground(preferences::backgroundPresets().front()); });
+    auto* layout = new QVBoxLayout(this);
+    layout->addWidget(tabs);
+    layout->addWidget(buttons);
     refresh();
 }
 
-void PreferencesDialog::setBackground(const Background& b)
+void PreferencesDialog::chooseTheme(const QString& name)
 {
-    m_background = b;
+    m_work.theme = name;
+    for (const preferences::Theme& t : preferences::themes()) {
+        if (t.name == name) {
+            m_work.gradient = t.gradient;
+            m_work.background1 = t.first;
+            m_work.background2 = t.second;
+        }
+    }
     refresh();
-    emit backgroundChanged(b);
+}
+
+void PreferencesDialog::apply()
+{
+    emit applied(m_work);
 }
 
 void PreferencesDialog::refresh()
 {
-    m_refreshing = true;
-    const Background& b = m_background;
-    m_preset->setCurrentText(b.preset);
-    m_gradient->setChecked(b.gradient);
-    m_top->setIcon(colorSwatch(b.top));
-    m_bottom->setIcon(colorSwatch(b.bottom));
-    m_top->setVisible(b.gradient);
-    m_topLabel->setVisible(b.gradient);
-    m_bottomLabel->setText(b.gradient ? tr("Bottom") : tr("Colour"));
-    QPixmap preview(m_preview->size() * devicePixelRatioF());
-    preview.setDevicePixelRatio(devicePixelRatioF());
-    QPainter p(&preview);
-    const QRectF r(QPointF(0, 0), QSizeF(m_preview->size()));
-    if (b.gradient) {
-        QLinearGradient g(r.topLeft(), r.bottomLeft());
-        g.setColorAt(0.0, b.top);
-        g.setColorAt(1.0, b.bottom);
-        p.fillRect(r, g);
-    } else {
-        p.fillRect(r, b.bottom);
-    }
-    p.end();
-    m_preview->setPixmap(preview);
-    m_refreshing = false;
+    for (const auto& refresher : m_refreshers)
+        refresher();
 }
 
-void PreferencesDialog::accept()
+QToolButton* PreferencesDialog::colorButton(QColor Preferences::* member)
 {
-    preferences::saveBackground(m_background);
-    QDialog::accept();
-}
-
-void PreferencesDialog::reject()
-{
-    if (m_background.top != m_original.top || m_background.bottom != m_original.bottom ||
-        m_background.gradient != m_original.gradient)
-        emit backgroundChanged(m_original);
-    QDialog::reject();
+    auto* button = new QToolButton;
+    button->setAccessibleName(tr("Choose colour"));
+    connect(button, &QToolButton::clicked, this, [this, member] {
+        const QColor chosen = QColorDialog::getColor(m_work.*member, this, tr("Choose Colour"));
+        if (!chosen.isValid())
+            return;
+        m_work.*member = chosen;
+        m_work.theme = kCustom;
+        refresh();
+    });
+    m_refreshers.push_back([this, button, member] { button->setIcon(colorSwatch(m_work.*member)); });
+    return button;
 }

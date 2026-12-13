@@ -6,32 +6,44 @@
 #include <QPixmap>
 #include <QSvgRenderer>
 
-QIcon actionIcon(const QString& id, const QColor& foreground)
+namespace {
+
+// Adds the SVG at `path`, tinted, at several sizes (so toolbars and high-DPI screens pick a sharp
+// one; Qt derives the disabled look from these). False if it can't be read.
+bool addSvg(QIcon& icon, const QString& path, const QColor& foreground, QIcon::State state)
 {
-    QString path = QStringLiteral(":/icons/%1.svg").arg(id);
-    if (!QFile::exists(path))
-        path = QStringLiteral(":/icons/%1.svg").arg(id.section('.', 1));
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
-        return {};
-
+        return false;
     QByteArray svg = file.readAll();
     svg.replace("currentColor", foreground.name().toUtf8());
     QSvgRenderer renderer(svg);
     if (!renderer.isValid())
-        return {};
-
-    // Pre-render several sizes so toolbars and high-DPI screens pick a sharp one; Qt derives the
-    // disabled look from these.
-    QIcon icon;
-    for (const int size : {16, 24, 32, 48, 64}) {
+        return false;
+    for (const int size : {16, 18, 24, 32, 36, 48, 64}) {
         QPixmap pixmap(size, size);
         pixmap.fill(Qt::transparent);
         QPainter painter(&pixmap);
         renderer.render(&painter);
         painter.end();
-        icon.addPixmap(pixmap);
+        icon.addPixmap(pixmap, QIcon::Normal, state);
     }
+    return true;
+}
+
+} // namespace
+
+// As L3Dv2's (src/gui/action_icons.cpp, 2026-12-13): a checkable action may show <id>_on.svg while checked.
+QIcon actionIcon(const QString& id, const QColor& foreground)
+{
+    QString base = QStringLiteral(":/icons/%1").arg(id);
+    if (!QFile::exists(base + ".svg"))
+        base = QStringLiteral(":/icons/%1").arg(id.section('.', 1));
+    QIcon icon;
+    if (!addSvg(icon, base + ".svg", foreground, QIcon::Off))
+        return {};
+    if (QFile::exists(base + "_on.svg"))
+        addSvg(icon, base + "_on.svg", foreground, QIcon::On);
     return icon;
 }
 

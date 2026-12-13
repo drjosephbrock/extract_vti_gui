@@ -159,32 +159,65 @@ int runSelfTest(MainWindow& w, const QStringList& args)
         check(nonzero == 1 && upAxes == 1, "aligned: view along one axis, up along another");
         shoot(w, out.filePath("6_aligned.png"));
     }
+    check(p.box(p.selectedBox()) && w.viewport()->gizmoVisible(), "gizmo on the selected box");
     if (outlines) {
         outlines->trigger();
         check(!w.viewport()->outlinesVisible(), "Box Outlines toggles off");
+        check(!w.viewport()->gizmoVisible(), "gizmo hidden with the outlines");
         shoot(w, out.filePath("7_no_outlines.png"));
         outlines->trigger();
         check(w.viewport()->outlinesVisible(), "Box Outlines toggles back on");
+        check(w.viewport()->gizmoVisible(), "gizmo back with the outlines");
     }
-    w.viewport()->setBackground(QColor(20, 20, 24), QColor(85, 87, 95), true);
-    w.viewport()->resetCamera();
-    const QImage dark = (shoot(w, out.filePath("8_dark_background.png")), w.viewport()->widget()->grabFramebuffer());
-    check(dark.pixelColor(2, 2).lightness() < 60 && dark.pixelColor(2, dark.height() - 3).lightness() > dark.pixelColor(2, 2).lightness(),
-          "dark gradient background (dark top, lighter bottom)");
-    w.viewport()->setBackground(QColor(150, 150, 150), QColor(225, 225, 225), true);
+    if (const BoxItem* sel = p.box(p.selectedBox())) {
+        BoxItem hidden = *sel;
+        hidden.visible = false;
+        p.editBox(hidden, QStringLiteral("Hide box"));
+        check(!w.viewport()->gizmoVisible(), "gizmo hidden with its box");
+        p.undoStack()->undo();
+        check(p.box(p.selectedBox())->visible && w.viewport()->gizmoVisible(), "gizmo back when the box is shown (undo)");
+    }
+    if (const BoxItem* sel = p.box(p.selectedBox())) {
+        // The box's own Outline switch: outline and gizmo go, the preview stays.
+        const int64_t shown = shoot(w, out.filePath("7_outline_on.png"));
+        BoxItem bare = *sel;
+        bare.outline = false;
+        p.editBox(bare, QStringLiteral("Hide outline"));
+        const int64_t without = shoot(w, out.filePath("7_outline_off.png"));
+        check(!w.viewport()->outlineShown(bare.id) && !w.viewport()->gizmoVisible(),
+              "box Outline off hides its outline and gizmo");
+        check(without > shown / 2 && without < shown,
+              QStringLiteral("its preview stays (%1 coloured pixels, %2 with outline and gizmo)").arg(without).arg(shown));
+        p.undoStack()->undo();
+        check(w.viewport()->outlineShown(bare.id) && w.viewport()->gizmoVisible(), "outline and gizmo back (undo)");
+    }
     {
-        // The dialog's live preview, then Cancel puts the background back.
-        PreferencesDialog dialog(&w);
-        int changes = 0;
-        QObject::connect(&dialog, &PreferencesDialog::backgroundChanged, &w, [&](const Background& b) {
-            ++changes;
-            w.viewport()->setBackground(b.top, b.bottom, b.gradient);
-        });
+        // L3Dv2's preferences: the Dark theme through the dialog's Apply (shown, not saved: the
+        // dialog leaves saving to its owner), then back to what was in effect.
+        const Preferences before = w.preferences();
+        PreferencesDialog dialog(before, &w);
+        QObject::connect(&dialog, &PreferencesDialog::applied, &w, [&](const Preferences& pr) { w.applyPreferences(pr); });
         dialog.show();
         settle();
         dialog.grab().save(out.filePath("preferences.png"));
+        dialog.chooseTheme(QStringLiteral("Dark"));
+        dialog.apply();
+        check(w.preferences().theme == QStringLiteral("Dark") && w.preferences().background1 == QColor(25, 25, 30),
+              "Dark theme applied (L3Dv2's colours)");
+        w.viewport()->resetCamera();
+        const QImage dark = (shoot(w, out.filePath("8_dark_background.png")), w.viewport()->widget()->grabFramebuffer());
+        check(dark.pixelColor(2, 2).lightness() < 60 && dark.pixelColor(2, dark.height() - 3).lightness() > dark.pixelColor(2, 2).lightness(),
+              "dark gradient background (dark top, lighter bottom)");
+        Preferences diagonal = w.preferences();
+        diagonal.gradient = GradientStyle::Horizontal;
+        w.applyPreferences(diagonal);
+        const QImage across = w.viewport()->widget()->grabFramebuffer();
+        const int mid = across.height() / 2;
+        check(across.pixelColor(2, mid).lightness() + 20 < across.pixelColor(across.width() - 3, mid).lightness(),
+              "left-to-right gradient (dark left, lighter right)");
         dialog.reject();
-        check(dialog.background().preset == preferences::loadBackground().preset, "preferences dialog opens on the saved background");
+        w.applyPreferences(before);
+        check(w.preferences() == before, "preferences put back");
     }
     w.grab().save(out.filePath("window.png"));
 

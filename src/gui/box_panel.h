@@ -50,6 +50,7 @@ private:
     QComboBox* m_mode = nullptr;
     QSlider* m_slice[3] = {};
     QCheckBox* m_visible = nullptr;
+    QCheckBox* m_outline = nullptr;
     QToolButton* m_color = nullptr;
     std::map<int, Quaternion::Vec3> m_euler; // last Euler angles shown per box (continuity)
     std::optional<BoxItem> m_sliderStart;    // the box when a slice slider was pressed

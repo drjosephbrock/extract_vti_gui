@@ -88,8 +88,7 @@ MainWindow::MainWindow(QWidget* parent)
     restoreState(settings.value("window/state").toByteArray());
     if (!settings.contains("window/geometry"))
         resize(1400, 860);
-    const Background background = preferences::loadBackground();
-    m_viewport->setBackground(background.top, background.bottom, background.gradient);
+    applyPreferences(Preferences::load());
     m_outlines->setChecked(settings.value("view/outlines", true).toBool());
     updateTitle();
     updateActions();
@@ -102,9 +101,10 @@ MainWindow::~MainWindow() = default;
 
 void MainWindow::buildActions()
 {
-    const QColor fg = palette().color(QPalette::WindowText);
+    const QColor fg = palette().color(QPalette::ButtonText);
     const auto action = [&](const QString& text, const QString& icon, const QKeySequence& key, auto slot) {
         auto* a = new QAction(actionIcon(icon, fg), text, this);
+        a->setProperty("iconId", icon); // re-tinted on a light/dark switch (updateIcons)
         if (!key.isEmpty())
             a->setShortcut(key);
         connect(a, &QAction::triggered, this, slot);
@@ -127,7 +127,7 @@ void MainWindow::buildActions()
     m_deleteBox = action(tr("Delete Box"), QStringLiteral("delete_box"), QKeySequence::Delete,
                          [this] { m_project.deleteBox(m_project.selectedBox()); });
     m_compute = action(tr("Compute"), QStringLiteral("compute"), QKeySequence(tr("Ctrl+R")), [this] { compute(false); });
-    m_compute->setToolTip(tr("Compute the previews of every visible stale box (Ctrl+R)"));
+    m_compute->setToolTip(tr("Compute the previews of every visible stale box"));
     m_computeSelected = action(tr("Compute Selected"), QStringLiteral("compute_selected"), QKeySequence(tr("Ctrl+Shift+R")),
                                [this] { compute(true); });
     m_cancel = action(tr("Cancel"), QStringLiteral("cancel"), QKeySequence(), &MainWindow::cancelJob);
@@ -145,19 +145,19 @@ void MainWindow::buildActions()
                           [this] { m_viewport->fitAll(); });
     QAction* align = action(tr("Align to Closest Axis"), QStringLiteral("align_axis"), QKeySequence(Qt::CTRL | Qt::Key_A),
                             [this] { m_viewport->alignToClosestAxis(); });
-    align->setToolTip(tr("Look along the world axis nearest the view direction (%1)")
-                          .arg(QKeySequence(Qt::CTRL | Qt::Key_A).toString(QKeySequence::NativeText)));
+    align->setToolTip(tr("Look along the world axis nearest the view direction"));
     QAction* reset = action(tr("Reset View"), QStringLiteral("reset_view"), QKeySequence(tr("Ctrl+0")),
                             [this] { m_viewport->resetCamera(); });
     m_outlines = action(tr("Box Outlines"), QStringLiteral("box_outlines"), QKeySequence(tr("O")), [this](bool on) {
         m_viewport->setOutlinesVisible(on);
+        updateGizmo();
         QSettings().setValue("view/outlines", on);
     });
     m_outlines->setCheckable(true);
     m_outlines->setIconText(tr("Outlines")); // toolbar label; the menu keeps the full name
     align->setIconText(tr("Align"));
     m_outlines->setChecked(true);
-    m_outlines->setToolTip(tr("Show or hide every box's outline (O)"));
+    m_outlines->setToolTip(tr("Show or hide every box's outline and the gizmo"));
     QAction* prefs = action(tr("Preferences..."), QStringLiteral("preferences"), QKeySequence::Preferences,
                             &MainWindow::preferencesDialog);
     prefs->setMenuRole(QAction::PreferencesRole);
@@ -227,7 +227,10 @@ void MainWindow::buildActions()
     // ---- Toolbar ----
     QToolBar* tools = addToolBar(tr("Tools"));
     tools->setObjectName(QStringLiteral("tools"));
-    tools->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    // As L3Dv2's main toolbar: fixed, icons only at 24 px; the tooltips name the action and its key.
+    tools->setMovable(false);
+    tools->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    tools->setIconSize(QSize(24, 24));
     tools->addAction(m_openGrid);
     tools->addAction(m_openData);
     tools->addSeparator();
@@ -252,6 +255,15 @@ void MainWindow::buildActions()
     tools->addAction(fit);
     tools->addAction(align);
     tools->addAction(m_outlines);
+    for (QAction* a : tools->actions()) {
+        // L3Dv2's tooltips: "What it does (key)".
+        QString tip = a->toolTip();
+        if (tip.isEmpty() || tip == a->text())
+            tip = QString(a->text()).remove(QStringLiteral("..."));
+        if (!a->shortcut().isEmpty())
+            tip = QStringLiteral("%1 (%2)").arg(tip, a->shortcut().toString(QKeySequence::NativeText));
+        a->setToolTip(tip);
+    }
 
     connect(m_runCombo, &QComboBox::currentTextChanged, this, [this](const QString& run) {
         if (!m_updatingCombos && !run.isEmpty())
@@ -326,6 +338,7 @@ void MainWindow::connectProject()
         for (const BoxItem& b : m_project.boxes())
             if (!m_shown.contains(b.id))
                 refreshPreview(b.id);
+        updateGizmo();
         updateActions();
     });
     connect(&m_project, &Project::boxChanged, this, [this](int id) {
@@ -334,15 +347,12 @@ void MainWindow::connectProject()
         const auto shown = m_shown.find(id);
         if (b && shown != m_shown.end() && (shown->second.mode != b->mode || shown->second.slices != b->slices))
             refreshPreview(id);
-        if (b && id == m_project.selectedBox())
-            m_viewport->showGizmo(b->geometry);
+        if (id == m_project.selectedBox())
+            updateGizmo();
     });
     connect(&m_project, &Project::selectionChanged, this, [this](int id) {
         m_viewport->setBoxes(m_project.boxes(), id);
-        if (const BoxItem* b = m_project.box(id))
-            m_viewport->showGizmo(b->geometry);
-        else
-            m_viewport->hideGizmo();
+        updateGizmo();
         updateActions();
     });
     connect(&m_project, &Project::previewChanged, this, &MainWindow::refreshPreview);
@@ -406,6 +416,33 @@ void MainWindow::updateRunAndVariableCombos()
         m_variableCombo->setCurrentIndex(m_project.coloredVariable());
     }
     m_updatingCombos = false;
+}
+
+void MainWindow::changeEvent(QEvent* event)
+{
+    // The icons are tinted with the palette's text colour; re-tint on a light/dark switch (as L3Dv2).
+    if (event->type() == QEvent::PaletteChange)
+        updateIcons();
+    QMainWindow::changeEvent(event);
+}
+
+void MainWindow::updateIcons()
+{
+    const QColor fg = palette().color(QPalette::ButtonText);
+    for (QAction* a : findChildren<QAction*>()) {
+        const QString id = a->property("iconId").toString();
+        if (!id.isEmpty())
+            a->setIcon(actionIcon(id, fg));
+    }
+}
+
+void MainWindow::updateGizmo()
+{
+    const BoxItem* b = m_project.box(m_project.selectedBox());
+    if (b && b->visible && b->outline && m_viewport->outlinesVisible())
+        m_viewport->showGizmo(b->geometry);
+    else
+        m_viewport->hideGizmo();
 }
 
 void MainWindow::updateActions()
@@ -1041,8 +1078,17 @@ void MainWindow::importBoxesDialog()
 
 void MainWindow::preferencesDialog()
 {
-    PreferencesDialog dialog(this);
-    connect(&dialog, &PreferencesDialog::backgroundChanged, this,
-            [this](const Background& b) { m_viewport->setBackground(b.top, b.bottom, b.gradient); });
+    PreferencesDialog dialog(m_preferences, this);
+    connect(&dialog, &PreferencesDialog::applied, this, [this](const Preferences& p) {
+        applyPreferences(p);
+        p.save();
+    });
     dialog.exec();
+}
+
+void MainWindow::applyPreferences(const Preferences& p)
+{
+    m_preferences = p;
+    m_viewport->setBackground(p.gradient, p.background1, p.background2);
+    m_viewport->setHighlightColors(p.hovered, p.selected);
 }

@@ -100,7 +100,8 @@ cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=/opt/homebrew
 cmake --build build
 ```
 
-This builds `build/extract_vti_gui.app` and the tests. If Qt, VTK or HDF5 aren't on a standard
+This builds `build/extract_vti_gui.app` and the tests, optimised (Release) unless you pass
+`-DCMAKE_BUILD_TYPE=Debug`; a debug build extracts several times slower. If Qt, VTK or HDF5 aren't on a standard
 prefix, pass `-DQt6_DIR=…`, `-DVTK_DIR=…` or `-DHDF5_ROOT=…`. To build only the libraries and
 their tests, without Qt or the GUI, use `-DEVTI_BUILD_GUI=OFF`.
 
@@ -124,7 +125,8 @@ edits the selected box:
 - **Voxel size**, with **Suggest**.
 - **Output:** the voxel count and the expected file size.
 - **Display:** Slices or Volume, and the three slice positions.
-- **Look:** visibility and outline colour.
+- **Look:** **Visible** shows or hides the whole box. **Outline** hides only its outline and gizmo,
+  so the slices or volume stay in view. The swatch sets the outline colour.
 
 Every edit can be undone. Boxes over 256³ voxels are previewed at a coarser voxel size, but they
 are always exported at full resolution.
@@ -194,11 +196,13 @@ discarded. **File › Open Recent** lists the last eight sessions.
 
 ## Preferences
 
-**Preferences…** is in the application menu on macOS (Cmd+,) and in Edit on Linux (Ctrl+,). It
-sets the viewport background. Choose a preset (light, dark, blue-grey or sky gradients; slate,
-dark grey, white or black), or pick custom colours, solid or as a top-to-bottom gradient. Changes
-show immediately, and Cancel restores the old background. On dark backgrounds the legend and axis
-labels switch to light text.
+**Preferences…** is in the application menu on macOS (Cmd+,) and in Edit on Linux (Ctrl+,). Its
+look and defaults match L3Dv2's Colours tab. **Theme** picks a background (Gray, the default; Dark;
+Sky; Paper). **Background gradient** runs it top to bottom, left to right, along a diagonal or out
+from a corner; for a plain background give both colours the same value. **Under the cursor** and
+**Selected** colour the box outlines (cyan and yellow by default). Apply or OK shows the change;
+Reset goes back to the defaults. On dark backgrounds the legend and axis labels switch to light
+text.
 
 | Preferences | Dark gradient background |
 |:---:|:---:|
@@ -224,7 +228,7 @@ Ctrl means Cmd on macOS.
 | Ctrl+F | Fit All |
 | Ctrl+A | Align to Closest Axis (turn the view to the nearest world axis) |
 | Ctrl+0 | Reset View (isometric) |
-| P / O | Perspective on/off · Box outlines on/off |
+| P / O | Perspective on/off · Box outlines (and gizmo) on/off |
 | Ctrl+O / Ctrl+S / Shift+Ctrl+S | Open / Save / Save Session As |
 | Shift+Ctrl+G / Shift+Ctrl+O | Open Grid / Open Datafile |
 | Ctrl+B · Delete | New Box · Delete Box |

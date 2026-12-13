@@ -7,6 +7,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Without a build type nothing is optimised and extraction runs 3-7x slower; default to Release.
+# Pass -DCMAKE_BUILD_TYPE=Debug for a debug build.
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Debug, Release, RelWithDebInfo or MinSizeRel" FORCE)
+    message(STATUS "No CMAKE_BUILD_TYPE given: building Release")
+endif()
+
 # Pass -DVTK_DIR=... -DHDF5_ROOT=... (and later -DQt6_DIR=...) when they aren't on a system prefix.
 find_package(MPI QUIET COMPONENTS C)
 find_package(HDF5 REQUIRED COMPONENTS C)

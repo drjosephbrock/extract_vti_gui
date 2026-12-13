@@ -1,3 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><rect x="8" y="8" width="8" height="8" stroke="#3c9be6"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <!-- Fit all (redrawn by L3Dv2 2026-11-29 after the reference app's icon): blue arrows out to the corners around a bold
+       "F", light gray over a black outline, so it shows on dark and light toolbars -->
+  <g fill="#0075ff" stroke="#000000" stroke-width="0.8" stroke-linejoin="round">
+    <path d="M 1.5,1.5 L 10,3.5 L 7.4,6.1 L 9.4,8.1 L 8.1,9.4 L 6.1,7.4 L 3.5,10 Z"/>
+    <path d="M 30.5,1.5 L 22,3.5 L 24.6,6.1 L 22.6,8.1 L 23.9,9.4 L 25.9,7.4 L 28.5,10 Z"/>
+    <path d="M 1.5,30.5 L 10,28.5 L 7.4,25.9 L 9.4,23.9 L 8.1,22.6 L 6.1,24.6 L 3.5,22 Z"/>
+    <path d="M 30.5,30.5 L 22,28.5 L 24.6,25.9 L 22.6,23.9 L 23.9,22.6 L 25.9,24.6 L 28.5,22 Z"/>
+  </g>
+  <path d="M 11.5,7 L 21.5,7 L 21.5,9.9 L 14.6,9.9 L 14.6,14.2 L 20.5,14.2 L 20.5,17.1 L 14.6,17.1 L 14.6,25 L 11.5,25 Z"
+        fill="#e6e6e6" stroke="#000000" stroke-width="1.1" stroke-linejoin="round"/>
 </svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <!-- Open Grid: a folder with a light gray triangulated sheet over a black outline -->
+  <path d="M 2.5,8 V 26.5 H 25.5 V 10.5 H 13.5 L 11,8 Z" fill="#f2c14e" stroke="#000000" stroke-width="1.1" stroke-linejoin="round"/>
+  <path d="M 12,13 L 29.5,15 L 27,29.5 L 9.5,27 Z" fill="#e6e6e6" stroke="#000000" stroke-width="1.1" stroke-linejoin="round"/>
+  <path d="M 10.8,20 L 28.2,22.2 M 20.8,14 L 18.2,28.2 M 12,13 L 27,29.5 M 20.8,14 L 9.5,27 M 28.2,22.2 L 18.2,28.2"
+        fill="none" stroke="#3c3c3c" stroke-width="0.8"/>
+</svg>

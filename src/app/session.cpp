@@ -65,6 +65,7 @@ QJsonObject boxToJson(const BoxItem& b)
         {"voxelSize", g.voxelSize},
         {"color", b.color.name()},
         {"visible", b.visible},
+        {"outline", b.outline},
         {"display", b.mode == DisplayMode::Volume ? "volume" : "slices"},
         {"slices", toArray(b.slices)},
     };
@@ -91,6 +92,7 @@ BoxItem boxFromJson(const QJsonObject& o)
         g.voxelSize = 1.0;
     b.color = QColor(o.value("color").toString("#e07020"));
     b.visible = o.value("visible").toBool(true);
+    b.outline = o.value("outline").toBool(true); // absent in older sessions
     b.mode = o.value("display").toString() == "volume" ? DisplayMode::Volume : DisplayMode::Slices;
     b.slices = fromArray(o.value("slices"), b.slices);
     for (double& s : b.slices)
