@@ -1,0 +1,14 @@
+# Build trees
+build*/
+cmake-build-*/
+
+# Example case data (large; tests skip when it's absent)
+example/
+
+# Editor and OS files
+.cache/
+.vscode/
+.idea/
+compile_commands.json
+.DS_Store
+__pycache__/
