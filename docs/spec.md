@@ -51,7 +51,8 @@ C++ port (`src/vti/`) of the `docs/vti_writer.f90` format, extended:
   over black outlines; `currentColor` parts follow the light/dark palette and re-tint on a switch).
 - **Viewport** (VTK, ICBM-style mouse bindings): boundary surfaces (per-zone show/hide and opacity),
   box outlines, previews, the gizmo.
-- **Docks:** zone list; box editor; variable checklist; transfer-function editor (histogram,
+- **Docks:** zone list (Show Selected Only / Show All buttons and right-click menu: show just the
+  selected rows, or every zone; the selection is kept); box editor; variable checklist; transfer-function editor (histogram,
   opacity curve, colour-map preset, range with log option, opacity scale).
 - **Status bar:** hover readout (zone or box), Compute/Export progress with Cancel.
 

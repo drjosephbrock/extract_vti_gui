@@ -3,6 +3,7 @@
 #include "gui/main_window.h"
 #include "gui/preferences.h"
 #include "gui/viewport.h"
+#include "gui/zone_panel.h"
 
 #include <QAction>
 #include <QApplication>
@@ -10,6 +11,9 @@
 #include <QElapsedTimer>
 #include <QFileInfo>
 #include <QImage>
+#include <QItemSelectionModel>
+#include <QPushButton>
+#include <QTableWidget>
 #include <QVTKOpenGLNativeWidget.h>
 
 #include <cmath>
@@ -158,6 +162,38 @@ int runSelfTest(MainWindow& w, const QStringList& args)
         const int upAxes = (std::abs(c.viewUp[0]) > 1e-9) + (std::abs(c.viewUp[1]) > 1e-9) + (std::abs(c.viewUp[2]) > 1e-9);
         check(nonzero == 1 && upAxes == 1, "aligned: view along one axis, up along another");
         shoot(w, out.filePath("6_aligned.png"));
+    }
+    if (auto* zones = w.findChild<ZonePanel*>(); zones && zones->styles().size() >= 3) {
+        // Show Selected Only: select two rows, the rest go; Show All brings everything back.
+        const std::map<int, Viewport::ZoneStyle> before = zones->styles();
+        auto* table = zones->findChild<QTableWidget*>(QStringLiteral("zones"));
+        QPushButton* only = nullptr;
+        for (QPushButton* b : zones->findChildren<QPushButton*>())
+            if (b->text() == QStringLiteral("Show Selected Only"))
+                only = b;
+        table->clearSelection();
+        check(only && !only->isEnabled(), "Show Selected Only needs a selection");
+        table->selectionModel()->select(table->model()->index(0, 0), QItemSelectionModel::Select | QItemSelectionModel::Rows);
+        table->selectionModel()->select(table->model()->index(1, 0), QItemSelectionModel::Select | QItemSelectionModel::Rows);
+        const std::vector<int> picked = zones->selectedZones();
+        check(only && only->isEnabled() && picked.size() == 2, "two zones selected");
+        if (only)
+            only->click();
+        std::vector<int> shown;
+        for (const auto& [id, st] : zones->styles())
+            if (st.visible)
+                shown.push_back(id);
+        std::vector<int> want = picked;
+        std::sort(want.begin(), want.end());
+        check(shown == want && table->item(2, 0)->checkState() == Qt::Unchecked && zones->selectedZones() == picked,
+              "Show Selected Only: just those two shown, the rest unticked, the selection kept");
+        shoot(w, out.filePath("7_selected_zones_only.png"));
+        zones->showAll();
+        check(std::all_of(zones->styles().begin(), zones->styles().end(), [](const auto& z) { return z.second.visible; }),
+              "Show All shows every zone");
+        for (const auto& [id, st] : before)
+            zones->setStyle(id, st);
+        table->clearSelection();
     }
     check(p.box(p.selectedBox()) && w.viewport()->gizmoVisible(), "gizmo on the selected box");
     if (outlines) {

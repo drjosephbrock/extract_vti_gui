@@ -115,8 +115,10 @@ build/extract_vti_gui.app/Contents/MacOS/extract_vti_gui grid.h5 data.h5
 build/extract_vti_gui.app/Contents/MacOS/extract_vti_gui my_case.evti
 ```
 
-**Zones** (top left): show or hide each boundary zone, and set its opacity and colour. Rows you
-select here are what *New Box › Around the selected zones* uses.
+**Zones** (top left): show or hide each boundary zone, and set its opacity and colour. Select one
+or more rows (Cmd/Ctrl-click or Shift-click) and press **Show Selected Only** to show just those
+and hide the rest; **Show All** brings every zone back. Both are also on the table's right-click
+menu. The selected rows are also what *New Box › Around the selected zones* uses.
 
 **Boxes** (bottom left): the list marks boxes that need a Compute as *(stale)*. The editor below it
 edits the selected box:

@@ -3,7 +3,11 @@
 #include "gui/action_icons.h"
 
 #include <QColorDialog>
+#include <QHBoxLayout>
 #include <QHeaderView>
+#include <QMenu>
+#include <QPushButton>
+#include <QSignalBlocker>
 #include <QSlider>
 #include <QTableWidget>
 #include <QToolButton>
@@ -30,9 +34,32 @@ ZonePanel::ZonePanel(QWidget* parent)
     m_table->horizontalHeader()->setSectionResizeMode(kName, QHeaderView::Stretch);
     for (const int c : {kBc, kFaces, kColor})
         m_table->horizontalHeader()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
+    m_showSelected = new QPushButton(tr("Show Selected Only"));
+    m_showSelected->setToolTip(tr("Show the selected zones and hide the rest (Cmd/Ctrl- or Shift-click to select several)"));
+    m_showSelected->setEnabled(false);
+    auto* showAll = new QPushButton(tr("Show All"));
+    showAll->setToolTip(tr("Show every zone"));
+    connect(m_showSelected, &QPushButton::clicked, this, &ZonePanel::showSelectedOnly);
+    connect(showAll, &QPushButton::clicked, this, &ZonePanel::showAll);
+    connect(m_table->selectionModel(), &QItemSelectionModel::selectionChanged, this,
+            [this] { m_showSelected->setEnabled(!selectedZones().empty()); });
+    m_table->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_table, &QWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
+        QMenu menu;
+        menu.addAction(tr("Show Selected Only"), this, &ZonePanel::showSelectedOnly)->setEnabled(!selectedZones().empty());
+        menu.addAction(tr("Show All"), this, &ZonePanel::showAll);
+        menu.exec(m_table->viewport()->mapToGlobal(pos));
+    });
+
+    auto* buttons = new QHBoxLayout;
+    buttons->setContentsMargins(4, 0, 4, 4);
+    buttons->addWidget(m_showSelected);
+    buttons->addWidget(showAll);
+    buttons->addStretch();
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(m_table);
+    layout->addLayout(buttons);
 
     connect(m_table, &QTableWidget::itemChanged, this, [this](QTableWidgetItem* item) {
         if (m_building || item->column() != kName)
@@ -68,7 +95,22 @@ void ZonePanel::setStyle(int zoneId, const Viewport::ZoneStyle& style)
     if (!m_styles.contains(zoneId))
         return;
     m_styles[zoneId] = style;
-    rebuild();
+    // Update that row in place: rebuilding recreates every row's widgets, and the replaced ones
+    // could be drawn over the names until the table laid itself out again.
+    m_building = true;
+    for (int row = 0; row < m_table->rowCount(); ++row) {
+        QTableWidgetItem* name = m_table->item(row, kName);
+        if (!name || name->data(Qt::UserRole).toInt() != zoneId)
+            continue;
+        name->setCheckState(style.visible ? Qt::Checked : Qt::Unchecked);
+        if (auto* slider = qobject_cast<QSlider*>(m_table->cellWidget(row, kOpacity))) {
+            const QSignalBlocker block(slider);
+            slider->setValue(static_cast<int>(std::lround(style.opacity * 100)));
+        }
+        if (auto* color = qobject_cast<QToolButton*>(m_table->cellWidget(row, kColor)))
+            color->setIcon(colorSwatch(style.color));
+    }
+    m_building = false;
     emit zoneStyleChanged(zoneId, style);
 }
 
@@ -113,6 +155,41 @@ void ZonePanel::rebuild()
         m_table->setCellWidget(row, kColor, color);
     }
     m_building = false;
+}
+
+void ZonePanel::showSelectedOnly()
+{
+    const std::vector<int> selected = selectedZones();
+    if (!selected.empty())
+        showZones(selected);
+}
+
+void ZonePanel::showAll()
+{
+    std::vector<int> all;
+    for (const us3d::Zone& z : m_zones)
+        all.push_back(z.id);
+    showZones(all);
+}
+
+void ZonePanel::showZones(const std::vector<int>& ids)
+{
+    // Ticks the rows in place (no rebuild), so the selection stays for the next step.
+    m_building = true;
+    std::vector<int> changed;
+    for (int row = 0; row < m_table->rowCount(); ++row) {
+        QTableWidgetItem* name = m_table->item(row, kName);
+        const int id = name->data(Qt::UserRole).toInt();
+        const bool on = std::find(ids.begin(), ids.end(), id) != ids.end();
+        if (m_styles[id].visible == on)
+            continue;
+        m_styles[id].visible = on;
+        name->setCheckState(on ? Qt::Checked : Qt::Unchecked);
+        changed.push_back(id);
+    }
+    m_building = false;
+    for (const int id : changed)
+        emit zoneStyleChanged(id, m_styles[id]);
 }
 
 std::vector<int> ZonePanel::selectedZones() const
