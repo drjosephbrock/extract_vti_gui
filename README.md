@@ -218,7 +218,7 @@ Ctrl means Cmd on macOS.
 
 | Mouse | |
 |---|---|
-| Right-drag / middle-drag / wheel | rotate / pan / zoom |
+| Right-drag / middle-drag / wheel | rotate (about the surface or slice under the cursor) / pan / zoom |
 | Left-drag a gizmo arrow | move along a world axis |
 | Left-drag a gizmo ring | rotate about a world axis (1° steps; Shift: 15°) |
 | Left-drag a face handle | resize by whole voxels, the opposite face staying put |

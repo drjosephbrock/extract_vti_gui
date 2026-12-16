@@ -37,6 +37,8 @@ public:
     ~Viewport() override;
 
     QVTKOpenGLNativeWidget* widget() const { return m_widget; }
+    // The visible surface under a widget position (the right-drag pivot); false over empty space.
+    bool surfaceAt(const QPoint& pos, double world[3]) const;
 
     // ---- Boundary zones ----
     void setBoundary(const us3d::Grid* grid); // null: clear

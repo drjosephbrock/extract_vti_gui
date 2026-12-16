@@ -21,7 +21,14 @@ public:
     // point over empty space).
     void Rotate() override;
 
+    // VTK's single-letter keys (f fly-to, p pick, w/s wireframe/surface, e/q quit, ...) are off:
+    // the window's own shortcuts are the keys.
+    void OnChar() override {}
+
     void setZoomAtCursor(bool on) { m_zoomAtCursor = on; }
+
+    // The visible surface under display point (x, y), in world coordinates; false over empty space.
+    static bool pickSurface(vtkRenderer* renderer, int x, int y, double world[3]);
 
 protected:
     IcbmInteractorStyle() = default;

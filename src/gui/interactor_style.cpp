@@ -49,16 +49,29 @@ bool gmshTrackball(double p1x, double p1y, double p2x, double p2y, double axis[3
 
 vtkStandardNewMacro(IcbmInteractorStyle);
 
+bool IcbmInteractorStyle::pickSurface(vtkRenderer* renderer, int x, int y, double world[3])
+{
+    // vtkPropPicker renders with vtkHardwareSelector, which switches a gradient background off but
+    // not a textured one (the theme's gradient). The textured quad is then drawn as a prop with an
+    // id the selector has not set yet: garbage, so "Too many props" errors (seen on Linux) or a hit
+    // on empty space with a pivot on the far plane (macOS). Pick without the background.
+    const vtkTypeBool textured = renderer->GetTexturedBackground();
+    renderer->TexturedBackgroundOff();
+    vtkNew<vtkPropPicker> picker;
+    const bool hit = picker->Pick(x, y, 0.0, renderer) != 0;
+    renderer->SetTexturedBackground(textured);
+    if (hit)
+        picker->GetPickPosition(world);
+    return hit;
+}
+
 void IcbmInteractorStyle::OnRightButtonDown()
 {
     const int* pos = Interactor->GetEventPosition();
     FindPokedRenderer(pos[0], pos[1]);
     if (!CurrentRenderer)
         return;
-    vtkNew<vtkPropPicker> picker;
-    m_hasPivot = picker->Pick(pos[0], pos[1], 0.0, CurrentRenderer) != 0;
-    if (m_hasPivot)
-        picker->GetPickPosition(m_pivot);
+    m_hasPivot = pickSurface(CurrentRenderer, pos[0], pos[1], m_pivot);
     GrabFocus(EventCallbackCommand);
     StartRotate();
 }

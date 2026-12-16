@@ -163,6 +163,14 @@ int runSelfTest(MainWindow& w, const QStringList& args)
         check(nonzero == 1 && upAxes == 1, "aligned: view along one axis, up along another");
         shoot(w, out.filePath("6_aligned.png"));
     }
+    {
+        // Right-drag pivot: a surface under the middle, nothing over empty space (the picker used to
+        // take the themed background for a prop there).
+        const QWidget* vw = w.viewport()->widget();
+        double world[3];
+        check(w.viewport()->surfaceAt(vw->rect().center(), world), "pivot: surface under the middle");
+        check(!w.viewport()->surfaceAt(QPoint(vw->width() - 3, 3), world), "pivot: none over empty space");
+    }
     if (auto* zones = w.findChild<ZonePanel*>(); zones && zones->styles().size() >= 3) {
         // Show Selected Only: select two rows, the rest go; Show All brings everything back.
         const std::map<int, Viewport::ZoneStyle> before = zones->styles();

@@ -278,8 +278,7 @@ void Viewport::setBoundary(const us3d::Grid* grid)
         mapper->SetInputData(poly);
         mapper->ScalarVisibilityOff();
         auto actor = vtkSmartPointer<vtkActor>::New();
-        actor->SetMapper(mapper);
-        actor->PickableOff();
+        actor->SetMapper(mapper); // pickable: right-drag turns about the surface under the cursor
         m_renderer->AddActor(actor);
         m_zones[id] = actor;
     }
@@ -434,8 +433,7 @@ void Viewport::setPreview(const BoxItem& box, const BoxPreview* preview, const T
             auto actor = vtkSmartPointer<vtkActor>::New();
             actor->SetMapper(mapper);
             actor->GetProperty()->LightingOff();
-            actor->SetVisibility(box.visible);
-            actor->PickableOff();
+            actor->SetVisibility(box.visible); // pickable, as the zones
             styleSlice(actor, p.stale);
             m_renderer->AddActor(actor);
             p.slices[a] = actor;
@@ -700,6 +698,12 @@ std::array<double, 2> Viewport::toDisplay(const QPoint& pos) const
     const double dpr = m_widget->devicePixelRatioF();
     const int* size = m_renderWindow->GetSize();
     return {pos.x() * dpr, size[1] - 1 - pos.y() * dpr};
+}
+
+bool Viewport::surfaceAt(const QPoint& pos, double world[3]) const
+{
+    const auto [x, y] = toDisplay(pos);
+    return IcbmInteractorStyle::pickSurface(m_renderer, static_cast<int>(x), static_cast<int>(y), world);
 }
 
 int Viewport::boxAt(const QPoint& pos) const
